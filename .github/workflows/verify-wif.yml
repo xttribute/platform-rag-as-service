@@ -1,0 +1,28 @@
+# Smoke: GitHub OIDC → GCP WIF → xtt-deploy (no deploy).
+name: Verify WIF
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: xttribute
+
+      - name: Whoami
+        run: |
+          gcloud auth list
+          gcloud run services describe xtt-identity --region=us-central1 --format='value(status.url)'
+          echo "WIF OK"

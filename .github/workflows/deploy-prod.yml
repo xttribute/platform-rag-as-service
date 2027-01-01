@@ -1,0 +1,197 @@
+# Decision 12A — GitHub Actions → Artifact Registry → Cloud Run (xtt-rag).
+# Schema: numbered SQL runs as Cloud Run Job xtt-rag-migrate before the new revision.
+name: Deploy RAG (prod)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: deploy-rag-prod
+  cancel-in-progress: false
+
+env:
+  GCP_PROJECT: xttribute
+  REGION: us-central1
+  SERVICE: xtt-rag
+  IMAGE_NAME: rag
+  MIGRATE_JOB: xtt-rag-migrate
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require GCP auth config
+        env:
+          WIF: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          SA_KEY: ${{ secrets.GCP_SA_KEY }}
+        run: |
+          if [ -z "${WIF}" ] && [ -z "${SA_KEY}" ]; then
+            echo "Set repo variable GCP_WORKLOAD_IDENTITY_PROVIDER (WIF) or secret GCP_SA_KEY" >&2
+            exit 1
+          fi
+
+      - name: Authenticate to Google Cloud (WIF)
+        if: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA || 'xtt-deploy@xttribute.iam.gserviceaccount.com' }}
+          token_format: access_token
+
+      - name: Authenticate to Google Cloud (SA key)
+        if: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER == '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          token_format: access_token
+
+      - name: Setup gcloud
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ env.GCP_PROJECT }}
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+
+      - name: Build & push
+        env:
+          IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT }}/xtt/${{ env.IMAGE_NAME }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_SHA::12}"
+          docker build --platform=linux/amd64 -t "$IMAGE:$TAG" -t "$IMAGE:latest" .
+          docker push "$IMAGE:$TAG"
+          docker push "$IMAGE:latest"
+          echo "IMAGE_URI=$IMAGE:$TAG" >> "$GITHUB_ENV"
+
+      - name: Ensure Cloud Run service
+        run: |
+          set -euo pipefail
+          if gcloud run services describe "$SERVICE" --project="$GCP_PROJECT" --region="$REGION" >/dev/null 2>&1; then
+            echo "$SERVICE already exists"
+            exit 0
+          fi
+          echo "Creating $SERVICE from identity VPC and RAG secrets"
+          gcloud run services describe xtt-identity --project="$GCP_PROJECT" --region="$REGION" --format=json > /tmp/identity-service.json
+          python3 - <<'PY'
+          import json, os, subprocess
+          identity = json.load(open("/tmp/identity-service.json"))
+          annotations = identity["spec"]["template"].get("metadata", {}).get("annotations", {})
+          cmd = [
+              "gcloud", "run", "deploy", os.environ["SERVICE"],
+              f"--project={os.environ['GCP_PROJECT']}",
+              f"--region={os.environ['REGION']}",
+              f"--image={os.environ['IMAGE_URI']}",
+              "--port=8900",
+              "--cpu=1",
+              "--memory=1Gi",
+              "--timeout=300",
+              "--min-instances=0",
+              "--service-account=xtt-rag@xttribute.iam.gserviceaccount.com",
+              "--ingress=internal-and-cloud-load-balancing",
+              "--allow-unauthenticated",
+              "--set-secrets=DATABASE_URL=rag-database-url:latest,RAG_ADMIN_KEY=rag-admin-key:latest,OPENAI_API_KEY=openai-api-key:latest",
+              "--quiet",
+          ]
+          if annotations.get("run.googleapis.com/cloudsql-instances"):
+              cmd.append("--set-cloudsql-instances=" + annotations["run.googleapis.com/cloudsql-instances"])
+          if annotations.get("run.googleapis.com/vpc-access-connector"):
+              cmd.append("--vpc-connector=" + annotations["run.googleapis.com/vpc-access-connector"])
+          if annotations.get("run.googleapis.com/network-interfaces"):
+              iface = json.loads(annotations["run.googleapis.com/network-interfaces"])[0]
+              if iface.get("network"):
+                  cmd.append("--network=" + iface["network"])
+              if iface.get("subnetwork"):
+                  cmd.append("--subnet=" + iface["subnetwork"])
+          elif annotations.get("run.googleapis.com/network"):
+              cmd.append("--network=" + annotations["run.googleapis.com/network"])
+          if annotations.get("run.googleapis.com/vpc-access-egress"):
+              cmd.append("--vpc-egress=" + annotations["run.googleapis.com/vpc-access-egress"])
+          elif any(flag.startswith("--network=") or flag.startswith("--vpc-connector=") for flag in cmd):
+              cmd.append("--vpc-egress=private-ranges-only")
+          subprocess.check_call(cmd)
+          PY
+
+      - name: Apply SQL migrations
+        run: |
+          set -euo pipefail
+          gcloud run services describe "$SERVICE" --project="$GCP_PROJECT" --region="$REGION" --format=json > /tmp/rag-service.json
+          python3 - <<'PY'
+          import json, os, subprocess
+          service = json.load(open("/tmp/rag-service.json"))
+          template = service["spec"]["template"]
+          spec = template["spec"]
+          container = spec["containers"][0]
+          annotations = template.get("metadata", {}).get("annotations", {})
+          cmd = [
+              "gcloud", "run", "jobs", "deploy", os.environ["MIGRATE_JOB"],
+              f"--project={os.environ['GCP_PROJECT']}",
+              f"--region={os.environ['REGION']}",
+              f"--image={os.environ['IMAGE_URI']}",
+              "--command=/bin/sh",
+              "--args=scripts/migrate.sh",
+              "--max-retries=0",
+              "--task-timeout=10m",
+              "--quiet",
+          ]
+          sa = spec.get("serviceAccountName")
+          if sa:
+              cmd.append(f"--service-account={sa}")
+          if annotations.get("run.googleapis.com/cloudsql-instances"):
+              cmd.append("--set-cloudsql-instances=" + annotations["run.googleapis.com/cloudsql-instances"])
+          if annotations.get("run.googleapis.com/vpc-access-connector"):
+              cmd.append("--vpc-connector=" + annotations["run.googleapis.com/vpc-access-connector"])
+          if annotations.get("run.googleapis.com/network-interfaces"):
+              iface = json.loads(annotations["run.googleapis.com/network-interfaces"])[0]
+              if iface.get("network"):
+                  cmd.append("--network=" + iface["network"])
+              if iface.get("subnetwork"):
+                  cmd.append("--subnet=" + iface["subnetwork"])
+          elif annotations.get("run.googleapis.com/network"):
+              cmd.append("--network=" + annotations["run.googleapis.com/network"])
+          if annotations.get("run.googleapis.com/vpc-access-egress"):
+              cmd.append("--vpc-egress=" + annotations["run.googleapis.com/vpc-access-egress"])
+
+          db = next((item for item in container.get("env") or [] if item.get("name") == "DATABASE_URL"), None)
+          if not db:
+              raise SystemExit("xtt-rag has no DATABASE_URL")
+          if "value" in db:
+              cmd.append("--set-env-vars=^|^DATABASE_URL=" + db["value"])
+          else:
+              ref = db["valueFrom"]["secretKeyRef"]
+              cmd.append(f"--set-secrets=DATABASE_URL={ref['name']}:{ref.get('key', 'latest')}")
+          subprocess.check_call(cmd)
+          PY
+          gcloud run jobs execute "$MIGRATE_JOB" \
+            --project="$GCP_PROJECT" \
+            --region="$REGION" \
+            --wait
+
+      - name: Deploy Cloud Run (image)
+        run: |
+          gcloud run deploy "$SERVICE" \
+            --project="$GCP_PROJECT" \
+            --region="$REGION" \
+            --image="$IMAGE_URI" \
+            --quiet
+
+      - name: Patch RAG public env
+        env:
+          RAG_CORS_ORIGINS: ${{ vars.RAG_CORS_ORIGINS || 'https://studio.xttribute.com,https://app.xttribute.com,https://admin.xttribute.com' }}
+        run: |
+          gcloud run services update "$SERVICE" \
+            --project="$GCP_PROJECT" \
+            --region="$REGION" \
+            --update-env-vars="^|^EMBEDDING_MODEL=text-embedding-3-small|EMBEDDING_DIM=384|OBJECT_STORE=gcs|GCS_BUCKET=xtt-rag-prod|RAG_WORKER_INLINE=true|RAG_MIGRATE_ON_START=false|EXTRACTOR_TIMEOUT_SECONDS=120|RAG_CORS_ORIGINS=${RAG_CORS_ORIGINS}" \
+            --quiet
+
+      - name: Route /rag to xtt-rag
+        run: bash scripts/setup-prod-rag-paths.sh

@@ -1,0 +1,105 @@
+:root {
+  color-scheme: light;
+  --bg: #f4f1ea;
+  --ink: #1d1a16;
+  --muted: #5f584e;
+  --line: #d7d0c4;
+  --card: #fffdf8;
+  --accent: #1f4d3a;
+  --danger: #8b2e2e;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 15px/1.45 "IBM Plex Sans", "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+header, main, .tabs { max-width: 980px; margin: 0 auto; padding: 20px; }
+header {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: end;
+  border-bottom: 1px solid var(--line);
+}
+h1, h2, h3 { margin: 0 0 8px; }
+h3 { margin-top: 18px; font-size: 15px; }
+header p, #pack-meta, #tenant-label, .hint { color: var(--muted); margin: 0; }
+.hint { font-size: 12px; }
+.hint code { font-size: 12px; }
+#auth-form .error { margin: 0; padding: 0; max-width: none; }
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 16px;
+  padding-bottom: 0;
+}
+.tabs button {
+  background: white;
+  color: var(--accent);
+  border-color: var(--line);
+}
+.tabs button.active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.panel { display: none; }
+.panel.active { display: block; }
+section {
+  background: var(--card);
+  border: 1px solid var(--line);
+  padding: 16px;
+  margin: 16px 0;
+}
+form, .row { display: grid; gap: 10px; }
+.row { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+input, textarea, select, button {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+}
+button {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+  cursor: pointer;
+}
+.step-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+#corpus-list, #binding-list, #tenant-list { padding-left: 18px; }
+#corpus-list button, #binding-list button, #tenant-list button {
+  background: transparent;
+  color: var(--accent);
+  border: 0;
+  padding: 0;
+}
+pre, .hit {
+  background: #f7f3ea;
+  border: 1px solid var(--line);
+  padding: 10px;
+  overflow: auto;
+}
+.hit { margin: 8px 0; }
+.doc { border-top: 1px solid var(--line); padding: 10px 0; }
+.doc-actions { display: flex; gap: 8px; margin: 8px 0; }
+.doc pre { white-space: pre-wrap; }
+.error { color: var(--danger); max-width: 980px; margin: 0 auto 24px; padding: 0 20px; }
+.center-card {
+  max-width: 520px;
+  margin: 80px auto;
+  padding: 24px;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.center-card a { color: var(--accent); }

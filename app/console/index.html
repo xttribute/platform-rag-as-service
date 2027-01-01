@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RAG Console</title>
+  <link rel="stylesheet" href="styles.css?v=14" />
+</head>
+<body>
+  <div id="access-gate" class="center-card">
+    <h1>RAG as a service</h1>
+    <p id="access-gate-message">Checking Xttribute admin session…</p>
+    <p><a id="access-gate-home" href="https://app.xttribute.com/apps">Back to My Apps</a></p>
+  </div>
+  <div id="console-shell" hidden>
+  <header>
+    <div>
+      <h1>RAG Console</h1>
+      <p>Xttribute knowledge portal for corpus ingest, retrieve, and query.</p>
+    </div>
+    <form id="auth-form">
+      <label>
+        Tenant API key
+        <input id="api-key" type="text" name="rag-tenant-key" value="key-xttribute" autocomplete="off" spellcheck="false" />
+      </label>
+      <p class="hint">This portal is preconfigured for the Xttribute tenant. Admin key stays on the Tenant step.</p>
+      <button type="submit">Use tenant</button>
+      <span id="tenant-label">Not connected</span>
+      <p id="auth-error" class="error" hidden></p>
+    </form>
+  </header>
+
+  <nav class="tabs" id="step-tabs" aria-label="Console steps">
+    <button type="button" data-tab="tenant" class="active">1. Tenant</button>
+    <button type="button" data-tab="placement">2. Placement</button>
+    <button type="button" data-tab="ontology">3. Ontology</button>
+    <button type="button" data-tab="extractors">4. Extractors</button>
+    <button type="button" data-tab="corpus">5. Corpus</button>
+    <button type="button" data-tab="ingest">6. Ingest</button>
+    <button type="button" data-tab="documents">7. Documents</button>
+    <button type="button" data-tab="retrieve">8. Retrieve</button>
+    <button type="button" data-tab="query">9. Query</button>
+    <button type="button" data-tab="bindings">10. Bindings</button>
+  </nav>
+
+  <main>
+    <section class="panel active" data-panel="tenant">
+      <h2>1. Tenant</h2>
+      <p class="hint">The platform operator uses the admin key to create a tenant and issue its API key. The tenant then connects with that API key.</p>
+      <form id="tenant-form" class="row">
+        <label>Admin key <input id="admin-key" value="key-rag-admin" autocomplete="off" spellcheck="false" /></label>
+        <label>Tenant id <input id="new-tenant-id" placeholder="acme" required /></label>
+        <label>Tenant API key <input id="new-tenant-key" placeholder="key-acme" required /></label>
+        <button type="submit">Create tenant</button>
+        <button type="button" id="list-tenants">List tenants</button>
+      </form>
+      <pre id="tenant-view">No tenant created yet.</pre>
+      <ul id="tenant-list"></ul>
+      <div class="step-nav">
+        <span></span>
+        <button type="button" data-next="placement">Next: Placement</button>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="placement">
+      <h2>2. Placement</h2>
+      <form id="placement-form" class="row">
+        <label>Mode
+          <select id="placement-mode">
+            <option>saas_shared</option>
+            <option>byok</option>
+            <option>oss</option>
+          </select>
+        </label>
+        <label>Corpus store
+          <select id="placement-corpus"><option>postgres</option></select>
+        </label>
+        <label>Vector store
+          <select id="placement-vector"><option>pgvector</option></select>
+        </label>
+        <label>Object store
+          <select id="placement-object">
+            <option>local</option>
+            <option>gcs</option>
+          </select>
+        </label>
+        <button type="submit">Save placement</button>
+        <button type="button" id="load-tenant">Load tenant</button>
+      </form>
+      <p class="hint">Local runtime still writes golden bytes to the local object directory. GCS can be recorded as the deployment object store.</p>
+      <div class="step-nav">
+        <button type="button" data-next="tenant">Back</button>
+        <button type="button" data-next="ontology">Next: Ontology</button>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="ontology">
+      <h2>3. Ontology</h2>
+      <form id="ontology-form">
+        <label>Ontology JSON
+          <textarea id="ontology-json" rows="12">{
+  "kinds": [{"kind": "note", "artifact": "unstructured"}],
+  "metadataFields": ["kind", "objectId"],
+  "scopeLevels": [],
+  "extractors": []
+}</textarea>
+        </label>
+        <p class="hint">Paste the tenant ontology. Kinds, metadata fields, and scope levels are tenant config.</p>
+        <button type="submit">Save ontology</button>
+        <button type="button" id="load-ontology">Load ontology</button>
+      </form>
+      <div class="step-nav">
+        <button type="button" data-next="placement">Back</button>
+        <button type="button" data-next="extractors">Next: Extractors</button>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="extractors">
+      <h2>4. Extractors</h2>
+      <form id="extractor-form">
+        <label>Extractors JSON
+          <textarea id="extractors-json" rows="8">[]</textarea>
+        </label>
+        <p class="hint">Leave empty to use RAG default extractors. Example: [{"mediaType":"image","url":"stub://Walnut lounge chair, side view"}]</p>
+        <button type="submit">Save extractors</button>
+        <button type="button" id="load-extractors">Load extractors</button>
+      </form>
+      <div class="step-nav">
+        <button type="button" data-next="ontology">Back</button>
+        <button type="button" data-next="corpus">Next: Corpus</button>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="corpus">
+      <h2>5. Corpus</h2>
+      <form id="corpus-form" class="row">
+        <label>Corpus id <input id="corpus-id" value="notes" required /></label>
+        <label>Name <input id="corpus-name" value="Notes" /></label>
+        <button type="submit">Create corpus</button>
+        <button type="button" id="refresh-corpora">Refresh</button>
+      </form>
+      <ul id="corpus-list"></ul>
+      <div class="step-nav">
+        <button type="button" data-next="extractors">Back</button>
+        <button type="button" data-next="ingest">Next: Ingest</button>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="ingest">
+      <h2>6. Ingest</h2>
+      <h3>Ingest text</h3>
+      <form id="ingest-form">
+        <label>Source URI <input id="source-uri" value="doc://walnut-chair" required /></label>
+        <label>Source version <input id="source-version" value="1" /></label>
+        <label>Metadata JSON <input id="metadata" value='{"kind":"note","objectId":"chair-1"}' /></label>
+        <label>Text
+          <textarea id="ingest-text" rows="5">Walnut lounge chair with a curved seat and brass feet.</textarea>
+        </label>
+        <button type="submit">Ingest</button>
+      </form>
+      <h3>Ingest file or structured JSON</h3>
+      <form id="file-form">
+        <label>Source URI <input id="file-source-uri" value="file://walnut-chair.pdf" required /></label>
+        <label>Source version <input id="file-source-version" value="1" /></label>
+        <label>Metadata JSON <input id="file-metadata" value='{"kind":"note","objectId":"file-1"}' /></label>
+        <label>File <input id="file-input" type="file" /></label>
+        <label>Structured JSON
+          <textarea id="structured-json" rows="4" placeholder='{"material":"walnut","color":"brown"}'></textarea>
+        </label>
+        <button type="submit">Ingest file or JSON</button>
+      </form>
+      <pre id="job-status">No job yet.</pre>
+      <div class="step-nav">
+        <button type="button" data-next="corpus">Back</button>
+        <button type="button" data-next="documents">Next: Documents</button>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="documents">
+      <h2>7. Documents</h2>
+      <button type="button" id="refresh-documents">Refresh documents</button>
+      <div id="document-list"></div>
+      <pre id="extract-view">Select a document to view its extract.</pre>
+      <div class="step-nav">
+        <button type="button" data-next="ingest">Back</button>
+        <button type="button" data-next="retrieve">Next: Retrieve</button>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="retrieve">
+      <h2>8. Retrieve</h2>
+      <form id="retrieve-form" class="row">
+        <label>Corpus id <input id="retrieve-corpus-id" value="notes" required /></label>
+        <label>Query <input id="query" value="walnut lounge chair" required /></label>
+        <label>Filter JSON <input id="filters" value="{}" /></label>
+        <label>Search
+          <select id="search-type">
+            <option>hybrid</option>
+            <option>semantic</option>
+            <option>lexical</option>
+            <option>exact</option>
+          </select>
+        </label>
+        <button type="submit">Retrieve</button>
+      </form>
+      <p id="pack-meta"></p>
+      <div id="hits"></div>
+      <div class="step-nav">
+        <button type="button" data-next="documents">Back</button>
+        <button type="button" data-next="query">Next: Query</button>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="query">
+      <h2>9. Query</h2>
+      <form id="query-form" class="row">
+        <label>Question <input id="question" value="What chair is described?" required /></label>
+        <label>Filter JSON <input id="query-filters" value="{}" /></label>
+        <label>Search
+          <select id="query-search-type">
+            <option>hybrid</option>
+            <option>semantic</option>
+            <option>lexical</option>
+            <option>exact</option>
+          </select>
+        </label>
+        <label>Binding id <input id="query-binding-id" placeholder="optional" /></label>
+        <button type="submit">Query</button>
+      </form>
+      <pre id="answer">No answer yet.</pre>
+      <div id="citations"></div>
+      <div class="step-nav">
+        <button type="button" data-next="retrieve">Back</button>
+        <button type="button" data-next="bindings">Next: Bindings</button>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="bindings">
+      <h2>Bindings / profiles</h2>
+      <form id="binding-form">
+        <label>Binding id <input id="binding-id" value="notes-default" required /></label>
+        <label>Name <input id="binding-name" value="Notes default" /></label>
+        <label>Corpus ids <input id="binding-corpora" value="notes" /></label>
+        <label>Filter JSON <input id="binding-filters" value='{"kind":"note"}' /></label>
+        <label>Instructions
+          <textarea id="binding-instructions" rows="3">Answer from the cited notes only.</textarea>
+        </label>
+        <label>Search
+          <select id="binding-search-type">
+            <option>hybrid</option>
+            <option>semantic</option>
+            <option>lexical</option>
+            <option>exact</option>
+          </select>
+        </label>
+        <button type="submit">Save binding</button>
+        <button type="button" id="load-bindings">Load bindings</button>
+      </form>
+      <ul id="binding-list"></ul>
+      <pre id="binding-view">No binding loaded.</pre>
+      <div class="step-nav">
+        <button type="button" data-next="query">Back</button>
+        <span></span>
+      </div>
+    </section>
+  </main>
+
+  <p id="error" class="error" hidden></p>
+  </div>
+  <script src="app.js?v=14"></script>
+</body>
+</html>
