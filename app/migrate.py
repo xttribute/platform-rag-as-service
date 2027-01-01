@@ -42,13 +42,12 @@ def apply_migrations() -> list[str]:
         rows = conn.execute("SELECT id, checksum FROM rag_control.schema_migrations").fetchall()
         seen = {row["id"]: row["checksum"] for row in rows}
         tenants = []
-        try:
+        tenants_table = conn.execute("SELECT to_regclass('rag_control.tenants') AS rel").fetchone()
+        if tenants_table and tenants_table["rel"]:
             tenants = [
                 row["tenant_id"]
                 for row in conn.execute("SELECT tenant_id FROM rag_control.tenants").fetchall()
             ]
-        except Exception:
-            tenants = []
 
         for path in _migration_files():
             raw = path.read_text()
