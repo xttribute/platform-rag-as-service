@@ -12,7 +12,7 @@ const ACCESS_TOKEN_NAME = "login_access_token";
 const TABS = ["tenant", "placement", "ontology", "extractors", "corpus", "ingest", "documents", "retrieve", "query", "bindings"];
 
 const state = {
-  key: DEFAULT_KEY,
+  key: localStorage.getItem("ragApiKey") || DEFAULT_KEY,
   adminKey: localStorage.getItem("ragAdminKey") || DEFAULT_ADMIN_KEY,
   corpusId: localStorage.getItem("ragCorpusId") || "fun_c8dd600f-c7e1-4d6b-b9b7-d4dd4f298d95",
   tab: localStorage.getItem("ragConsoleTab") || "retrieve",
@@ -181,7 +181,11 @@ async function connect() {
   const key = $("api-key").value.trim();
   if (!key) {
     setTenantLabel("Not connected");
-    throw new Error("Enter a tenant API key. Local keys are key-tenant-a and key-tenant-b.");
+    throw new Error(
+      IS_LOCAL
+        ? "Enter a tenant API key. Local keys are key-xttribute, key-tenant-a, and key-tenant-b."
+        : "Enter the Xttribute tenant API key."
+    );
   }
   state.key = key;
   setTenantLabel("Connecting…");
@@ -700,7 +704,12 @@ showTab(state.tab);
 requireAdminSession()
   .then(() => connect())
   .catch((err) => {
-    if (String(err.message || "").includes("Redirecting") || String(err.message || "").includes("Admin access")) {
+    const message = String(err.message || "");
+    if (message.includes("Redirecting") || message.includes("Admin access")) {
+      return;
+    }
+    if (!$("console-shell").hidden) {
+      showError(credentialError(err.message) || "Could not connect the tenant.");
       return;
     }
     showAccessGate(err.message || "Could not verify the Xttribute admin session.", true);

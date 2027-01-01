@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>RAG Console</title>
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="styles.css?v=15" />
 </head>
 <body>
   <div id="access-gate" class="center-card">
@@ -21,7 +21,7 @@
     <form id="auth-form">
       <label>
         Tenant API key
-        <input id="api-key" type="text" name="rag-tenant-key" value="key-xttribute" autocomplete="off" spellcheck="false" />
+        <input id="api-key" type="text" name="rag-tenant-key" value="" autocomplete="off" spellcheck="false" />
       </label>
       <p class="hint">This portal is preconfigured for the Xttribute tenant. Admin key stays on the Tenant step.</p>
       <button type="submit">Use tenant</button>
@@ -48,7 +48,7 @@
       <h2>1. Tenant</h2>
       <p class="hint">The platform operator uses the admin key to create a tenant and issue its API key. The tenant then connects with that API key.</p>
       <form id="tenant-form" class="row">
-        <label>Admin key <input id="admin-key" value="key-rag-admin" autocomplete="off" spellcheck="false" /></label>
+        <label>Admin key <input id="admin-key" value="" autocomplete="off" spellcheck="false" /></label>
         <label>Tenant id <input id="new-tenant-id" placeholder="acme" required /></label>
         <label>Tenant API key <input id="new-tenant-key" placeholder="key-acme" required /></label>
         <button type="submit">Create tenant</button>
@@ -267,6 +267,6 @@
 
   <p id="error" class="error" hidden></p>
   </div>
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

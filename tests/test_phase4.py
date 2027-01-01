@@ -17,6 +17,8 @@ def test_console_phase4_onboard_controls(client: TestClient):
     script = client.get("/console/app.js")
     assert "requireAdminSession" in script.text
     assert "key-xttribute" in script.text
+    assert "key-xttribute" not in page.text
+    assert "key-rag-admin" not in page.text
     assert "data-tab=\"ontology\"" in page.text
     assert "Load Xttribute ontology" not in page.text
     assert "Create Fun corpus" not in page.text
