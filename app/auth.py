@@ -1,8 +1,9 @@
 from fastapi import Header, HTTPException
 
 from app.config import settings
-from app.db import tenant_for_key_hash
+from app.db import get_tenant, tenant_for_key_hash
 from app.hashing import sha256_text
+from app.identity import identity_admin
 
 
 def _bearer_token(authorization: str | None) -> str:
@@ -16,14 +17,25 @@ def _bearer_token(authorization: str | None) -> str:
 
 def require_admin(authorization: str | None = Header(default=None)) -> str:
     token = _bearer_token(authorization)
-    if not settings.rag_admin_key or token != settings.rag_admin_key:
-        raise HTTPException(status_code=401, detail="invalid admin credential")
-    return token
+    if settings.rag_admin_key and token == settings.rag_admin_key:
+        return token
+    if identity_admin(token):
+        return token
+    raise HTTPException(status_code=401, detail="invalid admin credential")
 
 
 def require_tenant(authorization: str | None = Header(default=None)) -> str:
     token = _bearer_token(authorization)
     tenant_id = tenant_for_key_hash(sha256_text(token))
-    if not tenant_id:
-        raise HTTPException(status_code=401, detail="invalid credential")
-    return tenant_id
+    if tenant_id:
+        return tenant_id
+    if identity_admin(token):
+        console_tenant = (settings.rag_console_tenant_id or "").strip()
+        if not console_tenant:
+            raise HTTPException(status_code=401, detail="invalid credential")
+        try:
+            get_tenant(console_tenant)
+        except KeyError as exc:
+            raise HTTPException(status_code=401, detail="console tenant is not onboarded") from exc
+        return console_tenant
+    raise HTTPException(status_code=401, detail="invalid credential")

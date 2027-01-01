@@ -24,6 +24,8 @@ services:
     environment:
       DATABASE_URL: postgresql://rag:rag@postgres:5432/rag
       RAG_BOOTSTRAP_TENANTS: tenant_a:key-tenant-a,tenant_b:key-tenant-b
+      IDENTITY_API_URL: http://host.docker.internal:4100
+      RAG_CONSOLE_TENANT_ID: xttribute
       EMBEDDING_MODEL: text-embedding-3-small
       EMBEDDING_DIM: "384"
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}

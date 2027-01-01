@@ -190,7 +190,7 @@ jobs:
           gcloud run services update "$SERVICE" \
             --project="$GCP_PROJECT" \
             --region="$REGION" \
-            --update-env-vars="^|^EMBEDDING_MODEL=text-embedding-3-small|EMBEDDING_DIM=384|OBJECT_STORE=gcs|GCS_BUCKET=xtt-rag-prod|RAG_WORKER_INLINE=true|RAG_MIGRATE_ON_START=false|EXTRACTOR_TIMEOUT_SECONDS=120|RAG_CORS_ORIGINS=${RAG_CORS_ORIGINS}" \
+            --update-env-vars="^|^EMBEDDING_MODEL=text-embedding-3-small|EMBEDDING_DIM=384|OBJECT_STORE=gcs|GCS_BUCKET=xtt-rag-prod|RAG_WORKER_INLINE=true|RAG_MIGRATE_ON_START=false|EXTRACTOR_TIMEOUT_SECONDS=120|IDENTITY_API_URL=https://api.xttribute.com|RAG_CONSOLE_TENANT_ID=xttribute|RAG_CORS_ORIGINS=${RAG_CORS_ORIGINS}" \
             --quiet
 
       - name: Route /rag to xtt-rag

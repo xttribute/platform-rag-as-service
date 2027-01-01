@@ -1,6 +1,4 @@
 const IS_LOCAL = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-const DEFAULT_KEY = IS_LOCAL ? "key-xttribute" : "";
-const DEFAULT_ADMIN_KEY = IS_LOCAL ? "key-rag-admin" : "";
 const IDENTITY_API_URL = IS_LOCAL ? "http://localhost:4100" : "https://api.xttribute.com";
 const WEB_APP_URL = IS_LOCAL ? "http://localhost:3001" : "https://app.xttribute.com";
 const CONSOLE_BASE = window.location.pathname.startsWith("/rag/") ? "/rag" : "";
@@ -12,15 +10,12 @@ const ACCESS_TOKEN_NAME = "login_access_token";
 const TABS = ["tenant", "placement", "ontology", "extractors", "corpus", "ingest", "documents", "retrieve", "query", "bindings"];
 
 const state = {
-  key: localStorage.getItem("ragApiKey") || DEFAULT_KEY,
-  adminKey: localStorage.getItem("ragAdminKey") || DEFAULT_ADMIN_KEY,
+  sessionToken: "",
   corpusId: localStorage.getItem("ragCorpusId") || "fun_c8dd600f-c7e1-4d6b-b9b7-d4dd4f298d95",
   tab: localStorage.getItem("ragConsoleTab") || "retrieve",
 };
 
 const $ = (id) => document.getElementById(id);
-$("api-key").value = state.key;
-$("admin-key").value = state.adminKey;
 $("corpus-id").value = state.corpusId;
 if ($("retrieve-corpus-id")) $("retrieve-corpus-id").value = state.corpusId;
 
@@ -65,6 +60,7 @@ async function requireAdminSession() {
     showAccessGate("This account does not have admin access.", true);
     throw new Error("Admin access required");
   }
+  state.sessionToken = token;
   showConsole();
   return session;
 }
@@ -79,8 +75,8 @@ function showError(message) {
 }
 
 function credentialError(message) {
-  if (message === "invalid credential") {
-    return "invalid credential. Enter the tenant API key, not the tenant id.";
+  if (message === "invalid credential" || message === "invalid admin credential") {
+    return "The Xttribute admin session could not open this tenant.";
   }
   return message;
 }
@@ -112,7 +108,7 @@ function clearResults() {
 async function api(path, options = {}) {
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = {
-    Authorization: `Bearer ${state.key}`,
+    Authorization: `Bearer ${state.sessionToken}`,
     ...(options.body && !isForm ? { "Content-Type": "application/json" } : {}),
     ...(options.headers || {}),
   };
@@ -134,10 +130,9 @@ async function api(path, options = {}) {
 }
 
 async function adminApi(path, options = {}) {
-  const adminKey = $("admin-key").value.trim();
-  if (!adminKey) throw new Error("Enter the admin key.");
+  if (!state.sessionToken) throw new Error("Xttribute admin session is required.");
   const headers = {
-    Authorization: `Bearer ${adminKey}`,
+    Authorization: `Bearer ${state.sessionToken}`,
     ...(options.body ? { "Content-Type": "application/json" } : {}),
     ...(options.headers || {}),
   };
@@ -155,8 +150,6 @@ async function adminApi(path, options = {}) {
     const detail = data.detail;
     throw new Error(typeof detail === "string" ? detail : `${response.status} ${path}`);
   }
-  localStorage.setItem("ragAdminKey", adminKey);
-  state.adminKey = adminKey;
   return data;
 }
 
@@ -170,7 +163,7 @@ function showTenant(tenant) {
 }
 
 async function apiBlob(path) {
-  const response = await fetch(`${CONSOLE_BASE}${path}`, { headers: { Authorization: `Bearer ${state.key}` } });
+  const response = await fetch(`${CONSOLE_BASE}${path}`, { headers: { Authorization: `Bearer ${state.sessionToken}` } });
   if (!response.ok) {
     throw new Error(`${response.status} ${path}`);
   }
@@ -178,21 +171,14 @@ async function apiBlob(path) {
 }
 
 async function connect() {
-  const key = $("api-key").value.trim();
-  if (!key) {
+  if (!state.sessionToken) {
     setTenantLabel("Not connected");
-    throw new Error(
-      IS_LOCAL
-        ? "Enter a tenant API key. Local keys are key-xttribute, key-tenant-a, and key-tenant-b."
-        : "Enter the Xttribute tenant API key."
-    );
+    throw new Error("Xttribute admin session is required.");
   }
-  state.key = key;
   setTenantLabel("Connecting…");
   clearResults();
   const ontology = await api("/v1/ontology");
   const tenant = await api("/v1/tenant");
-  localStorage.setItem("ragApiKey", state.key);
   setTenantLabel(`Tenant ${ontology.tenantId}`);
   $("ontology-json").value = JSON.stringify(ontology.ontology, null, 2);
   $("extractors-json").value = JSON.stringify(ontology.ontology.extractors || [], null, 2);
@@ -270,22 +256,13 @@ $("tenant-form").addEventListener("submit", async (event) => {
       }),
     });
     showTenant(created);
-    $("api-key").value = created.apiKey;
-    await connect();
     await refreshTenantList();
     showTab("placement");
   } catch (err) {
     if (String(err.message).includes("already exists")) {
-      $("api-key").value = $("new-tenant-key").value.trim();
-      try {
-        await connect();
-        await refreshTenantList();
-        showError("Tenant already exists. Connected with the tenant API key.");
-        return;
-      } catch (connectErr) {
-        showError(credentialError(connectErr.message));
-        return;
-      }
+      await refreshTenantList();
+      showError("Tenant already exists. The issued API key is for service callers.");
+      return;
     }
     showError(err.message);
   }
@@ -300,9 +277,6 @@ async function refreshTenantList() {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = `${tenant.tenantId} · ${tenant.apiKey || "no api key stored"} · ${tenant.placement.vectorStore} · ${tenant.placement.objectStore}`;
-    button.addEventListener("click", () => {
-      if (tenant.apiKey) $("api-key").value = tenant.apiKey;
-    });
     item.appendChild(button);
     list.appendChild(item);
   }
@@ -345,17 +319,6 @@ $("placement-form").addEventListener("submit", async (event) => {
   }
 });
 
-$("auth-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  showError("");
-  try {
-    await connect();
-  } catch (err) {
-    setTenantLabel("Not connected");
-    $("corpus-list").innerHTML = "";
-    showError(credentialError(err.message));
-  }
-});
 
 $("refresh-corpora").addEventListener("click", async () => {
   showError("");

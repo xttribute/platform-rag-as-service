@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://rag:rag@localhost:5439/rag"
     rag_bootstrap_tenants: str = ""
     rag_admin_key: str = "key-rag-admin"
+    identity_api_url: str = "http://localhost:4100"
+    rag_console_tenant_id: str = "xttribute"
     embedding_model: str = "text-embedding-3-small"
     embedding_dim: int = 384
     openai_api_key: str = ""

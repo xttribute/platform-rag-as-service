@@ -68,8 +68,8 @@ def test_console_ui(client: TestClient):
     assert "RAG Console" in response.text
     script = client.get("/console/app.js")
     assert script.status_code == 200
-    assert "key-xttribute" in script.text
-    assert "Enter the Xttribute tenant API key." in script.text
+    assert "state.sessionToken" in script.text
+    assert "API keys are issued for service callers" in response.text
     assert "/v1/retrieve" in script.text
     assert "requireAdminSession()" in script.text
     assert ".then(() => connect())" in script.text

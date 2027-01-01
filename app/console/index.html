@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>RAG Console</title>
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
 </head>
 <body>
   <div id="access-gate" class="center-card">
@@ -18,16 +18,11 @@
       <h1>RAG Console</h1>
       <p>Xttribute knowledge portal for corpus ingest, retrieve, and query.</p>
     </div>
-    <form id="auth-form">
-      <label>
-        Tenant API key
-        <input id="api-key" type="text" name="rag-tenant-key" value="" autocomplete="off" spellcheck="false" />
-      </label>
-      <p class="hint">This portal is preconfigured for the Xttribute tenant. Admin key stays on the Tenant step.</p>
-      <button type="submit">Use tenant</button>
+    <div id="auth-form">
+      <p class="hint">Signed in with Xttribute admin. This portal uses the Xttribute tenant. API keys are issued for service callers, not for portal access.</p>
       <span id="tenant-label">Not connected</span>
       <p id="auth-error" class="error" hidden></p>
-    </form>
+    </div>
   </header>
 
   <nav class="tabs" id="step-tabs" aria-label="Console steps">
@@ -46,11 +41,10 @@
   <main>
     <section class="panel active" data-panel="tenant">
       <h2>1. Tenant</h2>
-      <p class="hint">The platform operator uses the admin key to create a tenant and issue its API key. The tenant then connects with that API key.</p>
+      <p class="hint">Create a tenant and issue its API key for service callers. Portal access stays on the signed-in Xttribute admin session.</p>
       <form id="tenant-form" class="row">
-        <label>Admin key <input id="admin-key" value="" autocomplete="off" spellcheck="false" /></label>
         <label>Tenant id <input id="new-tenant-id" placeholder="acme" required /></label>
-        <label>Tenant API key <input id="new-tenant-key" placeholder="key-acme" required /></label>
+        <label>Issue API key <input id="new-tenant-key" placeholder="key-acme" required /></label>
         <button type="submit">Create tenant</button>
         <button type="button" id="list-tenants">List tenants</button>
       </form>
@@ -267,6 +261,6 @@
 
   <p id="error" class="error" hidden></p>
   </div>
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
